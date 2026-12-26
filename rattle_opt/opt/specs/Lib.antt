@@ -1,0 +1,3 @@
+-- Specs for `cglm_opt`, re-exporting shared `@rattle_dsp_proofs//dsp_core` specs.
+
+pub from Rattle.dsp_core.specs use clane_f32, crossfade_fma32, crossfade_q, lane_f32

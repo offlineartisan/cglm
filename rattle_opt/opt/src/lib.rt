@@ -1,0 +1,90 @@
+//! Proved vectorized AVX2+FMA kernels for `cglm` `glm_vec4_lerp` (`cglm_opt`).
+//!
+//! Reuses `@rattle_dsp_proofs//dsp_core` 8-lane SIMD load/store and FMA crossfade
+//! primitives (`load_f32x8`, `store_f32x8`, `crossfade_fma_f32x8`, `crossfade_fma32`)
+//! with zero custom duplicates, zero bounds checks inside hot loops, and zero axioms.
+
+#![targets("x86_64-linux")]
+#![total]
+
+use core::simd::prelude::*;
+use dsp_core::{crossfade_fma32, crossfade_fma_f32x8, load_f32x8, store_f32x8};
+
+/// Vectorized batch single-FMA lerp over `n` floats (`4 * n_vecs` components).
+/// Processes 16 floats (4 vec4s) per iteration via 2x-unrolled `f32x8` FMA,
+/// then 8 floats (2 vec4s), then scalar tail via `crossfade_fma32`.
+/// Proved elementwise identical (0 ULP up to NaN payload) to `crossfade_fma32`.
+#[inline(never)]
+pub fn cglm_vec4_lerp_batch_opt(
+    from: &[f32],
+    to: &[f32],
+    t: f32,
+    dest: &mut [f32],
+    n: usize,
+)
+    requires { (n ≤ length from.now) × (n ≤ length to.now) × (n ≤ length dest.old) }
+    ensures {
+        (length dest.new ≡ length dest.old)
+        × ((l : ℕ) → l < n → specs.clane_f32 dest.new l ≡ specs.crossfade_fma32 (specs.lane_f32 from.now l) (specs.lane_f32 to.now l) t)
+    }
+{
+    let vt = f32x8::splat(t);
+    let mut i: usize = 0;
+    while i + 16 <= n {
+        let y0 = crossfade_fma_f32x8(load_f32x8(from, i), load_f32x8(to, i), vt);
+        let y1 = crossfade_fma_f32x8(load_f32x8(from, i + 8), load_f32x8(to, i + 8), vt);
+        store_f32x8(dest, i, y0);
+        store_f32x8(dest, i + 8, y1);
+        i += 16;
+    }
+    while i + 8 <= n {
+        let y0 = crossfade_fma_f32x8(load_f32x8(from, i), load_f32x8(to, i), vt);
+        store_f32x8(dest, i, y0);
+        i += 8;
+    }
+    while i < n {
+        dest[i] = crossfade_fma32(from[i], to[i], t);
+        i += 1;
+    }
+}
+
+/// Single-vec4 direct 4-component single-FMA lerp (`dest[0..4]`).
+#[inline(never)]
+pub fn cglm_vec4_lerp_opt(from: &[f32], to: &[f32], t: f32, dest: &mut [f32])
+    requires { (4 ≤ length from.now) × (4 ≤ length to.now) × (4 ≤ length dest.old) }
+    ensures {
+        (length dest.new ≡ length dest.old)
+        × ((l : ℕ) → l < 4 → specs.clane_f32 dest.new l ≡ specs.crossfade_fma32 (specs.lane_f32 from.now l) (specs.lane_f32 to.now l) t)
+    }
+{
+    dest[0] = crossfade_fma32(from[0], to[0], t);
+    dest[1] = crossfade_fma32(from[1], to[1], t);
+    dest[2] = crossfade_fma32(from[2], to[2], t);
+    dest[3] = crossfade_fma32(from[3], to[3], t);
+}
+
+#[test]
+fn test_cglm_opt_kernels()
+    panics_only_if { ⊤ }
+{
+    let from = [-100.0f32, -200.0, -10.0, -10.0];
+    let to = [100.0f32, 200.0, 10.0, 10.0];
+    let mut out = [0.0f32; 4];
+    cglm_vec4_lerp_opt(&from, &to, 0.75, &mut out);
+    assert_eq!(out[0], 50.0);
+    assert_eq!(out[1], 100.0);
+    assert_eq!(out[2], 5.0);
+    assert_eq!(out[3], 5.0);
+
+    // 28 floats = 7 vec4s (1x16 + 1x8 + 4 scalar tail)
+    let bf = [2.0f32; 28];
+    let bt = [10.0f32; 28];
+    let mut bd = [0.0f32; 28];
+    cglm_vec4_lerp_batch_opt(&bf, &bt, 0.25, &mut bd, 28);
+    assert_eq!(bd[0], 4.0);
+    assert_eq!(bd[15], 4.0);
+    assert_eq!(bd[16], 4.0);
+    assert_eq!(bd[23], 4.0);
+    assert_eq!(bd[24], 4.0);
+    assert_eq!(bd[27], 4.0);
+}

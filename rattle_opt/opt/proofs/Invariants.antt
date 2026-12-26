@@ -1,0 +1,28 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.cglm_opt.crate.given use cglm_vec4_lerp_batch_opt-given
+from Rattle.dsp_core.specs.Crossfade use crossfade_fma32
+from Rattle.dsp_core.specs.Lanes use clane_f32, lane_f32
+from native.List use length
+from std.Path use ◌≡◌
+
+abbrev pub cglm_vec4_lerp_batch_opt {𝓁} : cglm_vec4_lerp_batch_opt-given {𝓁, _}
+cglm_vec4_lerp_batch_opt = record {
+  loop-i = λ now.
+    (now.i ≤ now.n)
+    × (length now.dest.old ≡ length now.args.dest.old)
+    × ((l : ℕ) → l < now.i → clane_f32 now.dest.old l ≡ crossfade_fma32 (lane_f32 now.args.from.now l) (lane_f32 now.args.to.now l) now.args.t);
+  loop-i-measure = λ now. now.n - now.i;
+  loop-i-2 = λ now.
+    (now.i ≤ now.n)
+    × (length now.dest.old ≡ length now.args.dest.old)
+    × ((l : ℕ) → l < now.i → clane_f32 now.dest.old l ≡ crossfade_fma32 (lane_f32 now.args.from.now l) (lane_f32 now.args.to.now l) now.args.t);
+  loop-i-2-measure = λ now. now.n - now.i;
+  loop-i-3 = λ now.
+    (now.i ≤ now.n)
+    × (length now.dest.old ≡ length now.args.dest.old)
+    × ((l : ℕ) → l < now.i → clane_f32 now.dest.old l ≡ crossfade_fma32 (lane_f32 now.args.from.now l) (lane_f32 now.args.to.now l) now.args.t);
+  loop-i-3-measure = λ now. now.n - now.i;
+}

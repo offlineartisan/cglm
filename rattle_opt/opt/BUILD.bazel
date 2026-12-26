@@ -1,0 +1,17 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "cglm_opt",
+    deps = [
+        "//base:cglm_base",
+        "@rattle//library/std",
+        "@rattle_dsp_proofs//dsp_core",
+    ],
+    visibility = ["//:__subpackages__"],
+)
+
+rattle_test(
+    name = "cglm_opt_test",
+    size = "small",
+    crate = ":cglm_opt",
+)

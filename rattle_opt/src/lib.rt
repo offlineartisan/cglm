@@ -1,0 +1,91 @@
+//! C ABI bridge for proved `cglm` Rattle kernels (`cglm_base` + `cglm_opt`).
+
+#![targets("x86_64-linux")]
+#![total]
+
+use cglm_base::{
+    cglm_vec4_lerp_batch_base, cglm_vec4_lerp_batch_two_round_base, cglm_vec4_lerp_fma_base,
+    cglm_vec4_lerp_two_round_base,
+};
+use cglm_opt::{cglm_vec4_lerp_batch_opt, cglm_vec4_lerp_opt};
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cglm_rattle_vec4_lerp_two_round_base(
+    from: &[f32],
+    to: &[f32],
+    t: f32,
+    dest: &mut [f32],
+)
+    requires { (4 ≤ length from.now) × (4 ≤ length to.now) × (4 ≤ length dest.old) }
+    ensures { length dest.new ≡ length dest.old }
+{
+    cglm_vec4_lerp_two_round_base(from, to, t, dest);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cglm_rattle_vec4_lerp_fma_base(
+    from: &[f32],
+    to: &[f32],
+    t: f32,
+    dest: &mut [f32],
+)
+    requires { (4 ≤ length from.now) × (4 ≤ length to.now) × (4 ≤ length dest.old) }
+    ensures { length dest.new ≡ length dest.old }
+{
+    cglm_vec4_lerp_fma_base(from, to, t, dest);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cglm_rattle_vec4_lerp_opt(
+    from: &[f32],
+    to: &[f32],
+    t: f32,
+    dest: &mut [f32],
+)
+    requires { (4 ≤ length from.now) × (4 ≤ length to.now) × (4 ≤ length dest.old) }
+    ensures { length dest.new ≡ length dest.old }
+{
+    cglm_vec4_lerp_opt(from, to, t, dest);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cglm_rattle_vec4_lerp_batch_two_round_base(
+    from: &[f32],
+    to: &[f32],
+    t: f32,
+    dest: &mut [f32],
+    n: usize,
+)
+    requires { (n ≤ length from.now) × (n ≤ length to.now) × (n ≤ length dest.old) }
+    ensures { length dest.new ≡ length dest.old }
+{
+    cglm_vec4_lerp_batch_two_round_base(from, to, t, dest, n);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cglm_rattle_vec4_lerp_batch_base(
+    from: &[f32],
+    to: &[f32],
+    t: f32,
+    dest: &mut [f32],
+    n: usize,
+)
+    requires { (n ≤ length from.now) × (n ≤ length to.now) × (n ≤ length dest.old) }
+    ensures { length dest.new ≡ length dest.old }
+{
+    cglm_vec4_lerp_batch_base(from, to, t, dest, n);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn cglm_rattle_vec4_lerp_batch_opt(
+    from: &[f32],
+    to: &[f32],
+    t: f32,
+    dest: &mut [f32],
+    n: usize,
+)
+    requires { (n ≤ length from.now) × (n ≤ length to.now) × (n ≤ length dest.old) }
+    ensures { length dest.new ≡ length dest.old }
+{
+    cglm_vec4_lerp_batch_opt(from, to, t, dest, n);
+}

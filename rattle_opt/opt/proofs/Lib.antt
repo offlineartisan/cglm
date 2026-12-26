@@ -1,0 +1,91 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.cglm_opt.crate.needs use
+    cglm_vec4_lerp_batch_opt-loop-i-2-preserved-goal,
+    cglm_vec4_lerp_batch_opt-loop-i-preserved-goal
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_other, at_set_same
+from Rattle.dsp_core.specs.Crossfade use crossfade_fma32
+from Rattle.dsp_core.specs.Lanes use clane_f32, lane_f32
+from Rattle.dsp_core.specs.Lemmas.Canon use canon
+from Rattle.dsp_core.specs.Lemmas.SimdLanes use splat_lane_eq
+from RattleIeee.Float use canonicalize
+from native.List use length
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, sym, ◌∙◌, ◌≡◌
+
+pub ruleset default_tactic = (with_elements, auto, canon, at_set_same, at_set_other)
+
+pub cglm_vec4_lerp_batch_opt-loop-i-preserved {𝓁} : cglm_vec4_lerp_batch_opt-loop-i-preserved-goal {𝓁}
+cglm_vec4_lerp_batch_opt-loop-i-preserved known =
+    let hle : known.i.result ≤ known.args.n = omega in
+    let hlen : length known.borrow-store_f32x8-2.new ≡ length known.args.dest.old =
+        known.store_f32x8-2.ensures.len ∙ known.store_f32x8.ensures.len ∙ known.loop-i.invariant.1 in
+    let hlanes : (l : ℕ) → l < known.i.result
+        → clane_f32 known.borrow-store_f32x8-2.new l
+          ≡ crossfade_fma32 (lane_f32 known.args.from.now l) (lane_f32 known.args.to.now l) known.args.t =
+        λ l hlt.
+          let c0 : (l < known.loop-i.i) ⊎ (known.loop-i.i ≤ l) = omega in
+          elim c0
+            [ inl h_before ↦
+                let h2 = known.store_f32x8-2.ensures.before l omega in
+                let h1 = known.store_f32x8.ensures.before l h_before in
+                let h0 = known.loop-i.invariant.2 l h_before in
+                ap canonicalize (h2 ∙ h1) ∙ h0
+            | inr h_ge0 ↦
+                let c1 : (l < known.loop-i.i + 8) ⊎ (known.loop-i.i + 8 ≤ l) = omega in
+                elim c1
+                  [ inl h_in0 ↦
+                      let j = l - known.loop-i.i in
+                      let hj : j < 8 = omega in
+                      let heq : known.loop-i.i + j ≡ l = omega in
+                      let h2 = known.store_f32x8-2.ensures.before l h_in0 in
+                      let h1 = ap (lane_f32 known.borrow-store_f32x8.new) (sym heq) ∙ known.store_f32x8.ensures.inside j hj in
+                      let hc = known.crossfade_fma_f32x8-y0.ensures.value j hj in
+                      let hf = known.load_f32x8.ensures.value j hj ∙ ap (lane_f32 known.args.from.now) heq in
+                      let ht = known.load_f32x8-2.ensures.value j hj ∙ ap (lane_f32 known.args.to.now) heq in
+                      let hw = splat_lane_eq 8 known.args.t known.splat-vt.result j known.splat-vt.ensures.value hj in
+                      grind_qf only (h2, h1, hc, hf, ht, hw)
+                  | inr h_ge1 ↦
+                      let j = l - (known.loop-i.i + 8) in
+                      let hj : j < 8 = omega in
+                      let heq : (known.loop-i.i + 8) + j ≡ l = omega in
+                      let h2 = ap (lane_f32 known.borrow-store_f32x8-2.new) (sym heq) ∙ known.store_f32x8-2.ensures.inside j hj in
+                      let hc = known.crossfade_fma_f32x8-y1.ensures.value j hj in
+                      let hf = known.load_f32x8-3.ensures.value j hj ∙ ap (lane_f32 known.args.from.now) heq in
+                      let ht = known.load_f32x8-4.ensures.value j hj ∙ ap (lane_f32 known.args.to.now) heq in
+                      let hw = splat_lane_eq 8 known.args.t known.splat-vt.result j known.splat-vt.ensures.value hj in
+                      grind_qf only (h2, hc, hf, ht, hw)
+                  ]
+            ] in
+    (hle, hlen, hlanes)
+
+pub cglm_vec4_lerp_batch_opt-loop-i-2-preserved {𝓁} : cglm_vec4_lerp_batch_opt-loop-i-2-preserved-goal {𝓁}
+cglm_vec4_lerp_batch_opt-loop-i-2-preserved known =
+    let hle : known.i.result ≤ known.args.n = omega in
+    let hlen : length known.borrow-store_f32x8-3.new ≡ length known.args.dest.old =
+        known.store_f32x8-3.ensures.len ∙ known.loop-i-2.invariant.1 in
+    let hlanes : (l : ℕ) → l < known.i.result
+        → clane_f32 known.borrow-store_f32x8-3.new l
+          ≡ crossfade_fma32 (lane_f32 known.args.from.now l) (lane_f32 known.args.to.now l) known.args.t =
+        λ l hlt.
+          let c0 : (l < known.loop-i-2.i) ⊎ (known.loop-i-2.i ≤ l) = omega in
+          elim c0
+            [ inl h_before ↦
+                let h1 = known.store_f32x8-3.ensures.before l h_before in
+                let h0 = known.loop-i-2.invariant.2 l h_before in
+                ap canonicalize h1 ∙ h0
+            | inr h_ge ↦
+                let j = l - known.loop-i-2.i in
+                let hj : j < 8 = omega in
+                let heq : known.loop-i-2.i + j ≡ l = omega in
+                let h1 = ap (lane_f32 known.borrow-store_f32x8-3.new) (sym heq) ∙ known.store_f32x8-3.ensures.inside j hj in
+                let hc = known.crossfade_fma_f32x8-y0-2.ensures.value j hj in
+                let hf = known.load_f32x8-5.ensures.value j hj ∙ ap (lane_f32 known.args.from.now) heq in
+                let ht = known.load_f32x8-6.ensures.value j hj ∙ ap (lane_f32 known.args.to.now) heq in
+                let hw = splat_lane_eq 8 known.args.t known.splat-vt.result j known.splat-vt.ensures.value hj in
+                grind_qf only (h1, hc, hf, ht, hw)
+            ] in
+    (hle, hlen, hlanes)

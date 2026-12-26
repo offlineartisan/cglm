@@ -1,0 +1,120 @@
+//! Proved scalar baseline kernels for `cglm` `glm_vec4_lerp` (`cglm_base`).
+//!
+//! Every kernel reuses `@rattle_dsp_proofs//dsp_core` contracts (`sub32`, `mul32`,
+//! `add32`, `crossfade_fma32`) and proves termination and memory safety with zero
+//! axioms (`#![total]`).
+
+#![targets("x86_64-linux")]
+#![total]
+
+use dsp_core::{add32, crossfade_fma32, mul32, sub32};
+
+/// Scalar two-rounding 4-component lerp matching unmodified upstream `glm_vec4_lerp`:
+/// `dest[i] = from[i] + t * (to[i] - from[i])` for `i in 0..4`.
+#[inline(never)]
+pub fn cglm_vec4_lerp_two_round_base(from: &[f32], to: &[f32], t: f32, dest: &mut [f32])
+    requires { (4 ≤ length from.now) × (4 ≤ length to.now) × (4 ≤ length dest.old) }
+    ensures { length dest.new ≡ length dest.old }
+{
+    let mut i: usize = 0;
+    while i < 4 {
+        let diff = sub32(to[i], from[i]);
+        let scaled = mul32(t, diff);
+        dest[i] = add32(from[i], scaled);
+        i += 1;
+    }
+}
+
+/// Scalar single-FMA 4-component lerp reusing `dsp_core::crossfade_fma32`:
+/// `dest[i] = fma(t, to[i] - from[i], from[i])` for `i in 0..4`.
+#[inline(never)]
+pub fn cglm_vec4_lerp_fma_base(from: &[f32], to: &[f32], t: f32, dest: &mut [f32])
+    requires { (4 ≤ length from.now) × (4 ≤ length to.now) × (4 ≤ length dest.old) }
+    ensures {
+        (length dest.new ≡ length dest.old)
+        × ((l : ℕ) → l < 4 → specs.clane_f32 dest.new l ≡ specs.crossfade_fma32 (specs.lane_f32 from.now l) (specs.lane_f32 to.now l) t)
+    }
+{
+    let mut i: usize = 0;
+    while i < 4 {
+        dest[i] = crossfade_fma32(from[i], to[i], t);
+        i += 1;
+    }
+}
+
+/// Scalar batch two-rounding lerp over `n` floats (`4 * n_vecs` components).
+#[inline(never)]
+pub fn cglm_vec4_lerp_batch_two_round_base(
+    from: &[f32],
+    to: &[f32],
+    t: f32,
+    dest: &mut [f32],
+    n: usize,
+)
+    requires { (n ≤ length from.now) × (n ≤ length to.now) × (n ≤ length dest.old) }
+    ensures { length dest.new ≡ length dest.old }
+{
+    let mut i: usize = 0;
+    while i < n {
+        let diff = sub32(to[i], from[i]);
+        let scaled = mul32(t, diff);
+        dest[i] = add32(from[i], scaled);
+        i += 1;
+    }
+}
+
+/// Scalar batch single-FMA lerp over `n` floats (`4 * n_vecs` components).
+#[inline(never)]
+pub fn cglm_vec4_lerp_batch_base(
+    from: &[f32],
+    to: &[f32],
+    t: f32,
+    dest: &mut [f32],
+    n: usize,
+)
+    requires { (n ≤ length from.now) × (n ≤ length to.now) × (n ≤ length dest.old) }
+    ensures {
+        (length dest.new ≡ length dest.old)
+        × ((l : ℕ) → l < n → specs.clane_f32 dest.new l ≡ specs.crossfade_fma32 (specs.lane_f32 from.now l) (specs.lane_f32 to.now l) t)
+    }
+{
+    let mut i: usize = 0;
+    while i < n {
+        dest[i] = crossfade_fma32(from[i], to[i], t);
+        i += 1;
+    }
+}
+
+#[test]
+fn test_cglm_base_kernels()
+    panics_only_if { ⊤ }
+{
+    let from = [-100.0f32, -200.0, -10.0, -10.0];
+    let to = [100.0f32, 200.0, 10.0, 10.0];
+    let mut out_tr = [0.0f32; 4];
+    let mut out_fma = [0.0f32; 4];
+
+    cglm_vec4_lerp_two_round_base(&from, &to, 0.5, &mut out_tr);
+    cglm_vec4_lerp_fma_base(&from, &to, 0.5, &mut out_fma);
+    assert_eq!(out_tr[0], 0.0);
+    assert_eq!(out_tr[1], 0.0);
+    assert_eq!(out_fma[0], 0.0);
+    assert_eq!(out_fma[3], 0.0);
+
+    cglm_vec4_lerp_fma_base(&from, &to, 0.75, &mut out_fma);
+    assert_eq!(out_fma[0], 50.0);
+    assert_eq!(out_fma[1], 100.0);
+    assert_eq!(out_fma[2], 5.0);
+    assert_eq!(out_fma[3], 5.0);
+
+    let b_from = [2.0f32; 8];
+    let b_to = [6.0f32; 8];
+    let mut b_out = [0.0f32; 8];
+    cglm_vec4_lerp_batch_base(&b_from, &b_to, 0.25, &mut b_out, 8);
+    assert_eq!(b_out[0], 3.0);
+    assert_eq!(b_out[7], 3.0);
+
+    cglm_vec4_lerp_batch_two_round_base(&b_from, &b_to, 0.25, &mut b_out, 8);
+    assert_eq!(b_out[0], 3.0);
+    assert_eq!(b_out[7], 3.0);
+}

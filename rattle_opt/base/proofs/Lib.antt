@@ -1,0 +1,38 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_set_other, at_set_same
+from Rattle.dsp_core.specs.Crossfade use crossfade_q
+from Rattle.dsp_core.specs.Lemmas.Canon use canon
+from Rattle.dsp_core.specs.Lemmas.CrossfadeAlgebra use
+    crossfade_at_one_q, crossfade_at_zero_q, crossfade_constant_q, crossfade_convex_lower_q,
+    crossfade_convex_upper_q, crossfade_fma_equiv_q
+from reals.Rational.Rat use ℚ, 𝟘, 𝟙, ◌*◌ as ◌*ℚ◌, ◌+◌ as ◌+ℚ◌, ◌-◌ as ◌-ℚ◌, ◌≤◌ as ◌≤ℚ◌
+from std.Path use ◌≡◌
+
+pub ruleset default_tactic = (with_elements, auto, canon, at_set_same, at_set_other)
+
+-- Architectural theorems instantiated directly from `@rattle_dsp_proofs//dsp_core` (0 axioms):
+
+-- 1. Single-FMA lerp `from + t * (to - from)` equals convex combination `(1 - t) * from + t * to`.
+pub cglm_lerp_fma_equiv : (a b t : ℚ) → a +ℚ t *ℚ (b -ℚ a) ≡ crossfade_q a b t
+cglm_lerp_fma_equiv = crossfade_fma_equiv_q
+
+-- 2. Exact endpoint identities: t = 0 -> from, t = 1 -> to, constant vector -> itself.
+pub cglm_lerp_at_zero : (a b : ℚ) → crossfade_q a b 𝟘 ≡ a
+cglm_lerp_at_zero = crossfade_at_zero_q
+
+pub cglm_lerp_at_one : (a b : ℚ) → crossfade_q a b 𝟙 ≡ b
+cglm_lerp_at_one = crossfade_at_one_q
+
+pub cglm_lerp_constant : (x t : ℚ) → crossfade_q x x t ≡ x
+cglm_lerp_constant = crossfade_constant_q
+
+-- 3. Convex no-overshoot bounds for 0 <= t <= 1.
+pub cglm_lerp_convex_bounds : (lo hi a b t : ℚ)
+    → 𝟘 ≤ℚ t → t ≤ℚ 𝟙 → lo ≤ℚ a → lo ≤ℚ b → a ≤ℚ hi → b ≤ℚ hi
+    → (lo ≤ℚ crossfade_q a b t) × (crossfade_q a b t ≤ℚ hi)
+cglm_lerp_convex_bounds lo hi a b t ht0 ht1 hla hlb hah hbh =
+    (crossfade_convex_lower_q lo a b t ht0 ht1 hla hlb,
+     crossfade_convex_upper_q hi a b t ht0 ht1 hah hbh)
