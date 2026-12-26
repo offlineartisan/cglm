@@ -30,16 +30,16 @@ mkdir -p "$WORK_DIR/base" "$WORK_DIR/cand"
 echo "=== [1/7] Rattle Proofs, Shared Library, Zero Axioms & Zero Duplicates ==="
 (
   cd "$REPO_DIR/rattle_opt"
-  bazel test --disk_cache="$DISK_CACHE" --nocache_test_results \
+  bazel test --override_module=rattle="${RATTLE_DSP:-$HOME/rattle}/rattle" --override_module=rattle_dsp_proofs="${RATTLE_DSP:-$HOME/rattle}/proofs" --disk_cache="$DISK_CACHE" --nocache_test_results \
     @rattle_dsp_proofs//dsp_core:dsp_core_test //base/... //opt/...
-  bazel build --disk_cache="$DISK_CACHE" //:cglm_bridge //:libcglm_rattle.so
+  bazel build --override_module=rattle="${RATTLE_DSP:-$HOME/rattle}/rattle" --override_module=rattle_dsp_proofs="${RATTLE_DSP:-$HOME/rattle}/proofs" --disk_cache="$DISK_CACHE" //:cglm_bridge //:libcglm_rattle.so
   cp bazel-bin/libcglm_rattle.so "$WORK_DIR/libcglm_rattle.so"
   if grep -rnE "\b(postulate|axiom|assume|sorry|admit)\b" base/ opt/ src/ proofs/; then
     echo "FAIL: axiom/sorry detected"
     exit 1
   fi
   echo "Axiom audit: 0 axioms"
-  dup_out="$(python3 /home/offlineartisan/rattle/docs/dsp/tools/dup_scan.py --min 2 --extra "$REPO_DIR/rattle_opt")"
+  dup_out="$(python3 ${RATTLE_DSP:-$HOME/rattle}/docs/dsp/tools/dup_scan.py --min 2 --extra "$REPO_DIR/rattle_opt")"
   echo "$dup_out"
   if echo "$dup_out" | grep -q "cglm_"; then
     echo "FAIL: duplicate definition detected"
