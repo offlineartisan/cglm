@@ -1,0 +1,1 @@
+vec4: use direct SIMD FMA path in glm_vec4_lerp and glm_vec4_smoothinterp

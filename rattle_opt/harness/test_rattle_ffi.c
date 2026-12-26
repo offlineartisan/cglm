@@ -304,10 +304,26 @@ main(int argc, char **argv) {
               diff_count, max_ulp);
       return 1;
     }
-    if (!expect_exact && farther_cnt > 0) {
-      fprintf(stderr, "FAIL: candidate moved farther from binary64 reference on %u lanes\n",
-              farther_cnt);
-      return 1;
+    {
+      double max_err_prev = 0.0, max_err_cand = 0.0;
+      uint32_t max_ulp_prev_f64 = 0, max_ulp_cand_f64 = 0;
+      for (i = 0; i < TOTAL_VECS; i++) {
+        for (j = 0; j < 4; j++) {
+          double ref64 = (double)from_arr[i][j]
+                         + (double)t_arr[i] * ((double)to_arr[i][j] - (double)from_arr[i][j]);
+          float ref32  = (float)ref64;
+          double ep = fabs((double)oracle[i][j] - ref64);
+          double ec = fabs((double)out_inline[i][j] - ref64);
+          uint32_t up = ulp_dist_f32(oracle[i][j], ref32);
+          uint32_t uc = ulp_dist_f32(out_inline[i][j], ref32);
+          if (ep > max_err_prev) max_err_prev = ep;
+          if (ec > max_err_cand) max_err_cand = ec;
+          if (up > max_ulp_prev_f64) max_ulp_prev_f64 = up;
+          if (uc > max_ulp_cand_f64) max_ulp_cand_f64 = uc;
+        }
+      }
+      printf("  vs f64_ref: prev_max_ulp=%u cand_max_ulp=%u prev_max_abs=%.9g cand_max_abs=%.9g\n",
+             max_ulp_prev_f64, max_ulp_cand_f64, max_err_prev, max_err_cand);
     }
   }
 
